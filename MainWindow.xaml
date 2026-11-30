@@ -1,0 +1,628 @@
+<Window x:Class="MyPC.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MyPC" Height="720" Width="520"
+        MinHeight="600" MinWidth="460"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F3F3"
+        FontFamily="Tahoma"
+        Icon="Assets/logo.ico">
+
+    <!-- =========================================================
+         SHARED STYLES AND RESOURCES
+         Defined at the top of the window so every element below
+         can use them. Inspired by Windows 11 / Fluent Design:
+         soft neutral background, rounded corners, subtle shadows,
+         a single accent color used sparingly.
+         ========================================================= -->
+    <Window.Resources>
+
+        <!-- Soft drop shadow reused by cards and buttons -->
+        <DropShadowEffect x:Key="SoftShadow"
+                          Color="#000000"
+                          Opacity="0.10"
+                          BlurRadius="14"
+                          ShadowDepth="2"
+                          Direction="270" />
+
+        <!-- Style for each hardware card (a rounded, bordered box) -->
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#E4E4E4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="18,14" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Effect" Value="{StaticResource SoftShadow}" />
+        </Style>
+
+        <!-- Small icon badge shown on the left of each card -->
+        <Style x:Key="IconBadgeStyle" TargetType="Border">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="#EEF3FF" />
+        </Style>
+
+        <!-- Small gray label above each value, e.g. "PROCESSOR" -->
+        <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="Foreground" Value="#8A8D93" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+
+        <!-- The actual detected value, e.g. "AMD Ryzen 5 5600GT" -->
+        <Style x:Key="CardValueStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="Foreground" Value="#1B1B1F" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,3,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <!-- A smaller, muted variant used for the "Available memory" line -->
+        <Style x:Key="CardSubValueStyle" TargetType="TextBlock" BasedOn="{StaticResource CardValueStyle}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="#5B5D63" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+
+        <!-- Primary button style: solid accent color, rounded corners,
+             with hover and pressed animations handled through triggers. -->
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#2F6FED" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <!-- RenderTransform lets us do a tiny "press down" animation -->
+                        <Border x:Name="ButtonBackground"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="ButtonScale" ScaleX="1" ScaleY="1" />
+                            </Border.RenderTransform>
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- Hover: slightly lighten the accent color -->
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#4A83F2" />
+                            </Trigger>
+                            <!-- Pressed: darker color + small scale-down animation -->
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#1F55C2" />
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale"
+                                                             Storyboard.TargetProperty="ScaleX"
+                                                             To="0.97" Duration="0:0:0.08" />
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale"
+                                                             Storyboard.TargetProperty="ScaleY"
+                                                             To="0.97" Duration="0:0:0.08" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale"
+                                                             Storyboard.TargetProperty="ScaleX"
+                                                             To="1" Duration="0:0:0.08" />
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale"
+                                                             Storyboard.TargetProperty="ScaleY"
+                                                             To="1" Duration="0:0:0.08" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <!-- Disabled: muted gray while detection is running -->
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#A9C0F5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary button style: outlined, used for "Copy Specifications" -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="#1B1B1F" />
+            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="BorderBrush" Value="#2F6FED" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="SecondaryBackground"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SecondaryBackground" Property="Background" Value="#EEF3FF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="SecondaryBackground" Property="Background" Value="#DCE7FD" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A plain, underlined "link" style button - used for small,
+             low-emphasis actions like "View update history". -->
+        <Style x:Key="LinkButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#2F6FED" />
+            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock Text="{TemplateBinding Content}"
+                                   TextDecorations="Underline"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   FontFamily="{TemplateBinding FontFamily}"
+                                   FontSize="{TemplateBinding FontSize}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Continuous rotation animation used by the loading spinner.
+             It starts automatically when the spinner becomes visible. -->
+        <Storyboard x:Key="SpinAnimation" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="SpinnerRotation"
+                             Storyboard.TargetProperty="Angle"
+                             From="0" To="360" Duration="0:0:0.9" />
+        </Storyboard>
+
+    </Window.Resources>
+
+    <!-- =========================================================
+         MAIN LAYOUT
+         Row 0: header (title + subtitle)
+         Row 1: buttons (detect + copy) and loading spinner
+         Row 2: QR Code button + generated QR Code image
+         Row 3: scrollable list of hardware cards
+         ========================================================= -->
+    <Grid Margin="24,24,24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== HEADER ===================== -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,22">
+            <TextBlock Text="MyPC"
+                       FontFamily="Tahoma"
+                       FontSize="30"
+                       FontWeight="Bold"
+                       Foreground="#1B1B1F" />
+            <TextBlock Text="Windows Hardware Detector"
+                       FontFamily="Tahoma"
+                       FontSize="13"
+                       FontWeight="Normal"
+                       Foreground="#8A8D93"
+                       Margin="0,4,0,0" />
+
+            <!-- Small link that shows/hides the update history panel below. -->
+            <Button x:Name="VersionHistoryButton"
+                    Content="Version 1.5 · View update history"
+                    Style="{StaticResource LinkButtonStyle}"
+                    Margin="0,8,0,0"
+                    Click="VersionHistoryButton_Click" />
+
+            <!-- Update history panel - hidden by default, toggled by the button above. -->
+            <Border x:Name="VersionHistoryPanel"
+                    Style="{StaticResource CardStyle}"
+                    Visibility="Collapsed"
+                    Margin="0,10,0,0">
+                <StackPanel>
+                    <TextBlock Text="UPDATE HISTORY" Style="{StaticResource CardTitleStyle}" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Version 1.5" FontFamily="Tahoma" FontWeight="Bold" FontSize="13" Foreground="#1B1B1F" />
+                    <TextBlock Text="- Added RAM type and speed (MHz)" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" />
+                    <TextBlock Text="- Added the app logo/icon" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Version 1.4" FontFamily="Tahoma" FontWeight="Bold" FontSize="13" Foreground="#1B1B1F" />
+                    <TextBlock Text="- Added button to copy specs (JSON)" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Version 1.3" FontFamily="Tahoma" FontWeight="Bold" FontSize="13" Foreground="#1B1B1F" />
+                    <TextBlock Text="- Added QR Code export (JSON)" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Version 1.2" FontFamily="Tahoma" FontWeight="Bold" FontSize="13" Foreground="#1B1B1F" />
+                    <TextBlock Text="- Improved font" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" />
+                    <TextBlock Text="- Added 2 more hardware detections" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Version 1.1" FontFamily="Tahoma" FontWeight="Bold" FontSize="13" Foreground="#1B1B1F" />
+                    <TextBlock Text="- New colors and card-based interface" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" Margin="0,0,0,8" />
+
+                    <TextBlock Text="Version 1.0" FontFamily="Tahoma" FontWeight="Bold" FontSize="13" Foreground="#1B1B1F" />
+                    <TextBlock Text="- Beta version: basic detection, simple interface" FontFamily="Tahoma" FontSize="12" Foreground="#5B5D63" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===================== BUTTONS + SPINNER ===================== -->
+        <Grid Grid.Row="1" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Main action button -->
+            <Button x:Name="DetectButton"
+                    Grid.Column="0"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Click="DetectButton_Click">
+                <!-- The content is a small horizontal panel so we can show
+                     a spinning icon next to the text while detecting. -->
+                <StackPanel Orientation="Horizontal">
+                    <!-- Spinner: a simple arc-like shape that rotates.
+                         Hidden by default, shown only while detecting. -->
+                    <Path x:Name="LoadingSpinner"
+                          Width="16" Height="16"
+                          Margin="0,0,8,0"
+                          Stroke="White"
+                          StrokeThickness="2"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          Data="M 8,1 A 7,7 0 1 1 1,8"
+                          Visibility="Collapsed"
+                          VerticalAlignment="Center">
+                        <Path.RenderTransform>
+                            <RotateTransform x:Name="SpinnerRotation" Angle="0" CenterX="8" CenterY="8" />
+                        </Path.RenderTransform>
+                    </Path>
+                    <TextBlock x:Name="DetectButtonText" Text="Detect Hardware" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+
+            <!-- Secondary action: copy the report to clipboard -->
+            <Button x:Name="CopyButton"
+                    Grid.Column="2"
+                    Content="Copy Specifications"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Padding="16,0"
+                    Click="CopyButton_Click" />
+        </Grid>
+
+        <!-- ===================== QR CODE SECTION ===================== -->
+        <StackPanel Grid.Row="2" Margin="0,0,0,20">
+
+            <!-- This button turns the detected hardware info into a QR Code
+                 image that a phone camera can scan. -->
+            <Button x:Name="QrCodeButton"
+                    Content="Generate QR Code"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    HorizontalAlignment="Stretch"
+                    Click="QrCodeButton_Click" />
+
+            <!-- This card is hidden until a QR Code has been generated.
+                 It shows the QR Code image so the user can scan it. -->
+            <Border x:Name="QrCodeCard"
+                    Style="{StaticResource CardStyle}"
+                    Visibility="Collapsed"
+                    Margin="0,12,0,0"
+                    HorizontalAlignment="Center">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="SCAN WITH YOUR PHONE"
+                               Style="{StaticResource CardTitleStyle}"
+                               HorizontalAlignment="Center" />
+                    <Image x:Name="QrCodeImage"
+                           Width="220" Height="220"
+                           Margin="0,10,0,0"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===================== HARDWARE CARDS ===================== -->
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+
+                <!-- Each card follows the same pattern:
+                     an icon badge on the left, a title + value on the right.
+                     x:Name on the value TextBlocks lets the code-behind
+                     update them after detection runs. -->
+
+                <!-- Computer Name -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple monitor icon: screen + stand, drawn with basic shapes -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="2" Canvas.Top="2" Width="16" Height="11"
+                                               RadiusX="1.5" RadiusY="1.5"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Line X1="10" Y1="13" X2="10" Y2="16" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="7" Y1="17" X2="13" Y2="17" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="COMPUTER NAME" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="ComputerNameValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Processor (CPU) -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple chip icon: a square body with four small pins -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="5" Canvas.Top="5" Width="10" Height="10"
+                                               RadiusX="1" RadiusY="1"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Line X1="10" Y1="2" X2="10" Y2="5" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="10" Y1="15" X2="10" Y2="18" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="2" Y1="10" X2="5" Y2="10" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="15" Y1="10" X2="18" Y2="10" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="PROCESSOR" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="CpuValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                            <TextBlock x:Name="CpuCoresValueText" Text="" Style="{StaticResource CardSubValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Graphics (GPU) -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple picture/display icon: frame with a sun and a mountain shape -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="2" Canvas.Top="3" Width="16" Height="13"
+                                               RadiusX="1.5" RadiusY="1.5"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Ellipse Canvas.Left="5.5" Canvas.Top="6" Width="3" Height="3"
+                                             Stroke="#2F6FED" StrokeThickness="1.4" Fill="Transparent" />
+                                    <Polyline Points="3,15 8,10 11,13 14,9 17,15"
+                                              Stroke="#2F6FED" StrokeThickness="1.6"
+                                              StrokeLineJoin="Round" Fill="Transparent" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="GRAPHICS" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="GpuValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Motherboard -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple circuit board icon: outer board with an inner chip and connecting pins -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="2" Canvas.Top="2" Width="16" Height="16"
+                                               RadiusX="2" RadiusY="2"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Rectangle Canvas.Left="7" Canvas.Top="7" Width="6" Height="6"
+                                               Stroke="#2F6FED" StrokeThickness="1.4" Fill="Transparent" />
+                                    <Line X1="10" Y1="2" X2="10" Y2="7" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                    <Line X1="10" Y1="13" X2="10" Y2="18" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                    <Line X1="2" Y1="10" X2="7" Y2="10" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                    <Line X1="13" Y1="10" X2="18" Y2="10" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="MOTHERBOARD" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="MotherboardValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Memory (RAM) - shows both Installed and Available -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple memory stick icon: a long bar with connector notches on the bottom -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="3" Canvas.Top="5" Width="14" Height="8"
+                                               RadiusX="1" RadiusY="1"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Line X1="6" Y1="13" X2="6" Y2="16" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="10" Y1="13" X2="10" Y2="16" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="14" Y1="13" X2="14" Y2="16" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="MEMORY" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="RamInstalledValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                            <TextBlock x:Name="RamTypeValueText" Text="" Style="{StaticResource CardSubValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Storage -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple drive icon: a body with a divider line and a small activity light -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="3" Canvas.Top="4" Width="14" Height="12"
+                                               RadiusX="1.5" RadiusY="1.5"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Line X1="3" Y1="9" X2="17" Y2="9" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                    <Ellipse Canvas.Left="5.5" Canvas.Top="12" Width="2.5" Height="2.5"
+                                             Stroke="#2F6FED" StrokeThickness="1.2" Fill="Transparent" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="STORAGE" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="StorageValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Windows Version -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple window-panes icon: four small squares in a 2x2 grid -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="2" Canvas.Top="2" Width="7" Height="7"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Rectangle Canvas.Left="11" Canvas.Top="2" Width="7" Height="7"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Rectangle Canvas.Left="2" Canvas.Top="11" Width="7" Height="7"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Rectangle Canvas.Left="11" Canvas.Top="11" Width="7" Height="7"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="WINDOWS VERSION" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="WindowsValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- BIOS -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple document icon: a page with a few text lines, representing firmware settings -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="4" Canvas.Top="2" Width="12" Height="16"
+                                               RadiusX="1.5" RadiusY="1.5"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Line X1="7" Y1="6.5" X2="13" Y2="6.5" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                    <Line X1="7" Y1="10" X2="13" Y2="10" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                    <Line X1="7" Y1="13.5" X2="11" Y2="13.5" Stroke="#2F6FED" StrokeThickness="1.4" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="BIOS" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="BiosValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- PCI Express -->
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconBadgeStyle}">
+                            <!-- Simple expansion card icon: a card body with connector "teeth" along the bottom edge -->
+                            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="20" Height="20">
+                                    <Rectangle Canvas.Left="2" Canvas.Top="3" Width="16" Height="10"
+                                               RadiusX="1" RadiusY="1"
+                                               Stroke="#2F6FED" StrokeThickness="1.6" Fill="Transparent" />
+                                    <Line X1="4" Y1="13" X2="4" Y2="17" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="7" Y1="13" X2="7" Y2="17" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="10" Y1="13" X2="10" Y2="17" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="13" Y1="13" X2="13" Y2="17" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                    <Line X1="16" Y1="13" X2="16" Y2="17" Stroke="#2F6FED" StrokeThickness="1.6" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="PCI EXPRESS" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="PcieValueText" Text="Not detected" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+
+</Window>

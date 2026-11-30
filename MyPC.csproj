@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WPF applications need this special SDK output type -->
+    <OutputType>WinExe</OutputType>
+
+    <!-- We are targeting .NET 8 for Windows, with WPF support -->
+    <TargetFramework>net8.0-windows</TargetFramework>
+
+    <!-- Enable WPF (Windows Presentation Foundation) -->
+    <UseWPF>true</UseWPF>
+
+    <!-- Modern C# features -->
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Needed so we can use System.Management (WMI) for hardware detection -->
+    <RootNamespace>MyPC</RootNamespace>
+    <AssemblyName>MyPC</AssemblyName>
+
+    <!-- This sets the icon shown on the .exe file itself (in File Explorer,
+         taskbar shortcuts, etc). It must be a .ico file, not a .png. -->
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Embeds the icon file into the app, so the Window can also use it
+         as its title bar / taskbar icon while the app is running. -->
+    <Resource Include="Assets\logo.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- This package lets us query Windows Management Instrumentation (WMI),
+         which is how we read CPU, GPU, RAM, motherboard and disk info. -->
+    <PackageReference Include="System.Management" Version="8.0.0" />
+
+    <!-- This package generates QR Code images from text (used to export
+         the detected hardware info so a phone can scan and read it). -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+</Project>
